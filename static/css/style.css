@@ -107,6 +107,12 @@ body {
     padding-bottom: 24px;
 }
 
+.header-actions {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
 .logo-area {
     display: flex;
     align-items: center;
@@ -619,6 +625,13 @@ body {
     transform: scale(1);
 }
 
+.card-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.btn-card-copy,
 .btn-card-tweet {
     background: transparent;
     border: 1px solid var(--border-color);
@@ -641,9 +654,22 @@ body {
     color: #1d9bf0;
 }
 
-.x-logo {
+.btn-card-copy:hover {
+    background: rgba(66, 133, 244, 0.1);
+    border-color: rgba(66, 133, 244, 0.4);
+    color: var(--primary);
+}
+
+.x-logo,
+.copy-icon {
     width: 14px;
     height: 14px;
+    fill: none;
+    stroke: currentColor;
+    transition: var(--transition-smooth);
+}
+
+.x-logo {
     fill: currentColor;
 }
 
@@ -871,7 +897,13 @@ body {
         gap: 16px;
     }
     
-    #refresh-btn {
+    .header-actions {
+        width: 100%;
+        flex-direction: column;
+        gap: 8px;
+    }
+    
+    .header-actions .btn {
         width: 100%;
         justify-content: center;
     }
@@ -896,4 +928,58 @@ body {
         width: 100%;
         border-radius: var(--border-radius-lg) var(--border-radius-lg) 0 0;
     }
+    
+    .tweet-drawer.active ~ #back-to-top-btn {
+        bottom: 310px;
+    }
+}
+
+/* Back to Top Button */
+.back-to-top {
+    position: fixed;
+    bottom: 32px;
+    right: 32px;
+    background-color: var(--primary);
+    color: white;
+    border: none;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 15px rgba(66, 133, 244, 0.45);
+    z-index: 850;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(20px);
+    transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+                transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+                visibility 0.3s,
+                background-color 0.2s,
+                bottom 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.back-to-top .icon {
+    width: 20px;
+    height: 20px;
+    stroke-width: 3px;
+    color: white;
+}
+
+.back-to-top:hover {
+    background-color: var(--primary-hover);
+    transform: translateY(-2px) scale(1.05);
+    box-shadow: 0 6px 20px rgba(66, 133, 244, 0.6);
+}
+
+.back-to-top:active {
+    transform: translateY(0) scale(0.95);
+}
+
+.back-to-top.show {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
 }

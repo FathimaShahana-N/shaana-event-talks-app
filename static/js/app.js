@@ -95,6 +95,32 @@ function setupEventListeners() {
 
     // Send tweet (Web Intent)
     sendTweetBtn.addEventListener('click', publishTweet);
+
+    // Export CSV
+    const exportCsvBtn = document.getElementById('export-csv-btn');
+    if (exportCsvBtn) {
+        exportCsvBtn.addEventListener('click', exportToCSV);
+    }
+
+    // Back to Top functionality
+    const backToTopBtn = document.getElementById('back-to-top-btn');
+    if (backToTopBtn) {
+        window.addEventListener('scroll', () => {
+            // Fade in button after scrolling past one full viewport height
+            if (window.scrollY > window.innerHeight) {
+                backToTopBtn.classList.add('show');
+            } else {
+                backToTopBtn.classList.remove('show');
+            }
+        });
+
+        backToTopBtn.addEventListener('click', () => {
+            window.scrollTo({
+                top: 0,
+                behavior: 'smooth'
+            });
+        });
+    }
 }
 
 // Fetch release notes from backend API
@@ -315,12 +341,21 @@ function renderCards() {
                     </div>
                     <span>Select to Tweet</span>
                 </div>
-                <button class="btn-card-tweet" title="Tweet about this directly">
-                    <svg viewBox="0 0 24 24" class="x-logo">
-                        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
-                    </svg>
-                    <span>Tweet</span>
-                </button>
+                <div class="card-actions">
+                    <button class="btn-card-copy" title="Copy text to clipboard">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="copy-icon">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        </svg>
+                        <span>Copy</span>
+                    </button>
+                    <button class="btn-card-tweet" title="Tweet about this directly">
+                        <svg viewBox="0 0 24 24" class="x-logo">
+                            <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                        </svg>
+                        <span>Tweet</span>
+                    </button>
+                </div>
             </div>
         `;
         
@@ -328,6 +363,13 @@ function renderCards() {
         card.addEventListener('click', (e) => {
             // If the user clicked a link in the card, don't trigger selection toggle
             if (e.target.tagName === 'A' || e.target.closest('a')) {
+                return;
+            }
+            
+            // If they clicked the copy button
+            if (e.target.closest('.btn-card-copy')) {
+                e.stopPropagation();
+                copyUpdateToClipboard(update);
                 return;
             }
             
@@ -481,4 +523,85 @@ function showToast(type, message) {
             toast.remove();
         });
     }, 4000);
+}
+
+// Copy single update raw content to clipboard
+function copyUpdateToClipboard(update) {
+    const formattedText = `📢 BigQuery ${update.category} (${update.date}):\n\n${update.rawText}\n\nRead more: ${update.link}`;
+    
+    // Fallback if clipboard API is blocked in some browsers
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(formattedText).then(() => {
+            showToast('success', 'Copied formatted update to clipboard!');
+        }).catch(err => {
+            console.error('Failed to copy text: ', err);
+            showToast('error', 'Failed to copy to clipboard.');
+        });
+    } else {
+        // Fallback method
+        const textarea = document.createElement('textarea');
+        textarea.value = formattedText;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+            document.execCommand('copy');
+            showToast('success', 'Copied formatted update to clipboard!');
+        } catch (err) {
+            console.error('Fallback copy failed: ', err);
+            showToast('error', 'Failed to copy to clipboard.');
+        }
+        document.body.removeChild(textarea);
+    }
+}
+
+// Export the currently filtered set of updates to a CSV file
+function exportToCSV() {
+    if (filteredUpdates.length === 0) {
+        showToast('error', 'No updates available to export.');
+        return;
+    }
+    
+    // CSV headers
+    const headers = ['Date', 'Category', 'Update Content', 'Link'];
+    
+    // Mapping entries
+    const rows = filteredUpdates.map(update => [
+        update.date,
+        update.category,
+        update.rawText,
+        update.link
+    ]);
+    
+    // Generate CSV content with double quote escaping
+    const csvContent = [headers, ...rows].map(row => 
+        row.map(value => {
+            const escapedValue = (value || '').toString().replace(/"/g, '""');
+            return `"${escapedValue}"`;
+        }).join(',')
+    ).join('\n');
+    
+    try {
+        // Force UTF-8 BOM so Excel opens it correctly with special characters
+        const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.setAttribute('href', url);
+        
+        // Dynamic name reflecting filter type & current date
+        const filterName = currentFilter === 'all' ? 'all' : currentFilter.toLowerCase();
+        const dateStr = new Date().toISOString().split('T')[0];
+        link.setAttribute('download', `bigquery_updates_${filterName}_${dateStr}.csv`);
+        
+        link.style.visibility = 'hidden';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        
+        showToast('success', `Exported ${filteredUpdates.length} updates to CSV!`);
+    } catch (error) {
+        console.error('Error exporting CSV:', error);
+        showToast('error', 'Failed to generate CSV export.');
+    }
 }
